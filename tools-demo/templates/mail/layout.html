@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <style>
+    body { margin: 0; padding: 24px; background: #f4f4f7; font-family: Arial, sans-serif; color: #1a1a1a; }
+    .card { max-width: 560px; background: #ffffff; padding: 24px; }
+    p { line-height: 1.5; }
+    .small { color: #666666; font-size: 13px; }
+    @media (max-width: 600px) { body { padding: 0 !important; } }
+  </style>
+</head>
+<body>
+  <table role="presentation" align="center" width="560"><tr><td class="card">
+    {% block body %}{% endblock %}
+    <p class="small">{{ globals.company }}</p>
+  </td></tr></table>
+</body>
+</html>

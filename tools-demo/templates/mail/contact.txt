@@ -1,0 +1,7 @@
+Subject: Message from {{ name }} through the site
+
+Message from {{ name }} ({{ email }}):
+
+{{ message }}
+
+{{ globals.company }}

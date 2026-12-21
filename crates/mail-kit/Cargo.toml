@@ -1,0 +1,38 @@
+[package]
+name = "mail-kit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "E-mails from templates (subject, text and HTML), sent over SMTP with a retrying queue"
+
+[features]
+default = []
+# Sending over SMTP (`smtp::Mailer`)
+smtp = ["dep:lettre", "dep:tokio", "tokio/time"]
+# Queue that retries (`queue::MailQueue`); the storage is in `auth-suite-sqlx`
+queue = ["smtp", "dep:async-trait", "dep:time", "dep:tracing", "tokio/sync", "tokio/time"]
+# Also trust the certificates of the server, for a mail server with its own CA, for example
+native-certs = ["smtp", "lettre/rustls-native-certs"]
+# Reload templates when they change on disk
+watch = ["template-files/watch"]
+# Embed the template directory in the binary (`embed_templates!`)
+embed = ["template-files/embed"]
+
+[dependencies]
+template-files = { path = "../template-files", version = "0.1" }
+async-trait = { version = "0.1", optional = true }
+css-inline = { version = "0.29", default-features = false }
+lettre = { version = "0.11.26", optional = true, default-features = false, features = ["builder", "hostname", "pool", "smtp-transport", "tokio1-rustls", "ring", "webpki-roots"] }
+minijinja = { version = "2", features = ["loader", "json", "urlencode"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+time = { version = "0.3", optional = true }
+tokio = { version = "1", optional = true, features = ["rt"] }
+tracing = { version = "0.1", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util"] }
+async-trait = "0.1"
+time = "0.3"
+auth-suite-memory = { path = "../auth-suite-memory", features = ["mail"] }

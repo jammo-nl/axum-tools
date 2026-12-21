@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/audit-trail",
+    "crates/authz",
+    "crates/axum-auth",
+    "crates/auth-suite-sqlx",
+    "crates/auth-suite-memory",
+    "crates/rate-limit",
+    "crates/web-guard",
+    "crates/safe-fetch",
+    "crates/form-guard",
+    "crates/template-files",
+    "crates/pdf-templates",
+    "crates/mail-kit",
+    "crates/axum-tools",
+    "tools-demo",
+    "demo",
+]

@@ -1,0 +1,22 @@
+[package]
+name = "auth-suite-memory"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.78"
+description = "In-memory implementations of the store traits (tests and prototypes, not for production)"
+
+[features]
+default = ["auth", "audit", "authz"]
+auth = ["dep:axum-auth"]
+audit = ["dep:audit-trail"]
+authz = ["dep:authz"]
+mail = ["dep:mail-kit"]
+
+[dependencies]
+async-trait = "0.1"
+time = "0.3"
+uuid = { version = "1", features = ["v4"] }
+axum-auth = { path = "../axum-auth", default-features = false, optional = true }
+audit-trail = { path = "../audit-trail", optional = true }
+authz = { path = "../authz", optional = true }
+mail-kit = { path = "../mail-kit", features = ["queue"], optional = true }

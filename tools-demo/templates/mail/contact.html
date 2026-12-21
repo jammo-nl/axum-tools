@@ -1,0 +1,5 @@
+{% extends "layout.html" %}
+{% block body %}
+<p>Message from <strong>{{ name }}</strong> ({{ email }}):</p>
+{% for line in message|lines %}<p>{{ line }}</p>{% endfor %}
+{% endblock %}

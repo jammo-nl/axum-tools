@@ -1,0 +1,9 @@
+target/
+dist/
+sceneplay-state/
+cms/data/
+# the key our kits are signed with, made by `cargo xtask` (docs/kits.md)
+keys/
+*.key
+# the player for the browser, made by `cargo xtask preview`
+cms/static/preview/

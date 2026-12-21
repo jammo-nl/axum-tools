@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>auth-demo</title></head>
+<body>
+  <h1>auth-demo</h1>
+  <p><input id="u" placeholder="username"> <input id="p" type="password" placeholder="password (long)"></p>
+  <p>
+    <button onclick="call('POST','/register',cred())">Register</button>
+    <button onclick="call('POST','/login',cred())">Sign in</button>
+    <button onclick="call('GET','/me')">Who am I</button>
+    <button onclick="call('POST','/logout')">Sign out</button>
+  </p>
+  <pre id="out"></pre>
+  <script>
+    const cred = () => ({ username: u.value, password: p.value });
+    async function call(method, path, body) {
+      const res = await fetch(path, { method, headers: body && { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+      out.textContent = `${method} ${path} -> ${res.status}\n${await res.text()}`;
+    }
+  </script>
+</body>
+</html>

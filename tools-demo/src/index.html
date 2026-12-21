@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>tools-demo</title></head>
+<body>
+  <form data-guard="contact" action="/contact">
+    <p><label>Name <input name="name" required></label></p>
+    <p><label>E-mail <input name="email" type="email" required></label></p>
+    <p><label>Message <textarea name="message" required></textarea></label></p>
+    <input name="_gotcha" hidden tabindex="-1" autocomplete="off">
+    <button type="submit">Send</button>
+    <output></output>
+  </form>
+  <p><a href="/invoice.pdf">Sample invoice (PDF)</a></p>
+  <script src="/forms/widget.js"></script>
+  <script>
+    const out = document.querySelector("output");
+    document.addEventListener("guard:success", () => out.textContent = "Sent.");
+    document.addEventListener("guard:error", e => out.textContent = `Failed: ${e.detail.error}`);
+  </script>
+</body>
+</html>

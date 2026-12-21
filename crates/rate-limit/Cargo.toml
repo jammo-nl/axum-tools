@@ -1,0 +1,8 @@
+[package]
+name = "rate-limit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.78"
+description = "Small in-memory rate limiter: so many times per key within a window"
+
+[dependencies]

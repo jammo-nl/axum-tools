@@ -1,0 +1,26 @@
+[package]
+name = "authz"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.78"
+description = "Roles and permissions (RBAC) with scopes; the actual checks stay in your own code"
+
+[features]
+default = []
+# Records role changes and refused checks in an audit trail
+audit = ["dep:audit-trail"]
+# IntoResponse (403) for `Forbidden`
+axum = ["dep:axum"]
+
+[dependencies]
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+time = "0.3"
+tokio = { version = "1", features = ["rt", "sync"] }
+audit-trail = { path = "../audit-trail", optional = true }
+axum = { version = "0.8", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

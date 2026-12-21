@@ -1,0 +1,14 @@
+[package]
+name = "safe-fetch"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.78"
+description = "Fetch a URL that a user filled in, without it reaching your internal network (SSRF)"
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+thiserror = "2"
+tokio = { version = "1", features = ["net"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util"] }
