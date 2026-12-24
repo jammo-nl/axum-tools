@@ -1,19 +1,281 @@
-[workspace]
-resolver = "2"
-members = [
-    "crates/audit-trail",
-    "crates/authz",
-    "crates/axum-auth",
-    "crates/auth-suite-sqlx",
-    "crates/auth-suite-memory",
-    "crates/rate-limit",
-    "crates/web-guard",
-    "crates/safe-fetch",
-    "crates/form-guard",
-    "crates/template-files",
-    "crates/pdf-templates",
-    "crates/mail-kit",
-    "crates/axum-tools",
-    "tools-demo",
-    "demo",
+[package]
+name = "axum-tools"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.92"
+description = "Building blocks for axum apps behind features: auth, audit trail, roles, form anti-spam, request protection, PDFs and e-mail"
+repository = "https://github.com/jammo-nl/axum-tools"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = []
+
+# --- Authentication: every method turns on what it needs, so choose the ones you want ---
+# The usual set
+auth = ["password", "totp", "refresh"]
+# Username + password (argon2id)
+password = ["_auth", "dep:argon2", "dep:tokio"]
+# TOTP as a second factor + recovery codes (requires a Keyring)
+totp = ["_auth", "dep:subtle", "dep:totp-rs"]
+# "Remember me": rotating refresh tokens + auto_refresh middleware
+refresh = ["_auth"]
+# Passkeys: usernameless login, signup without a password, MFA, re-auth
+webauthn = ["_auth", "dep:webauthn-rs", "dep:webauthn-rs-proto"]
+# Forgotten password: reset link by e-mail
+password-reset = ["password", "_links"]
+# Sign in through a link by e-mail (optionally followed by TOTP)
+magic-link = ["_links"]
+# Passkey-only: invite, add a device and recovery through enrollment links (no mail server needed)
+passkey-enrollment = ["webauthn", "_links"]
+
+# --- Other modules ---
+# Tamper-evident audit trail; `auth` and `authz` log to it
+audit = [
+    "dep:async-trait",
+    "dep:axum",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:thiserror",
+    "dep:time",
+    "dep:tokio",
+    "dep:uuid",
 ]
+# Roles and permissions
+authz = [
+    "dep:async-trait",
+    "dep:axum",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:thiserror",
+    "dep:time",
+]
+# Anti-spam for web forms
+forms = [
+    "limit",
+    "dep:async-trait",
+    "dep:axum",
+    "dep:base64",
+    "dep:hmac",
+    "dep:rand",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:thiserror",
+    "dep:tracing",
+]
+# Count how often somebody does something
+limit = []
+# Origin of forms (CSRF), the address behind a proxy, security headers, cookies
+web = ["dep:axum", "dep:axum-extra", "dep:thiserror", "dep:tracing"]
+# Fetch a URL from a user without opening up your internal network
+fetch = ["dep:reqwest", "dep:thiserror", "dep:tokio", "tokio/net"]
+
+# --- PDFs from Typst templates (Rust 1.92) ---
+pdf = [
+    "templates",
+    "dep:axum",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:thiserror",
+    "dep:time",
+    "dep:tokio",
+    "dep:tracing",
+    "dep:typst",
+    "dep:typst-kit",
+    "dep:typst-layout",
+    "dep:typst-pdf",
+]
+# Typst's default fonts in the binary (about 9 MB)
+pdf-default-fonts = ["pdf", "typst-kit/embedded-fonts"]
+# Use the fonts of the server (`PdfBuilder::system_fonts`)
+pdf-system-fonts = ["pdf", "typst-kit/scan-fonts"]
+
+# --- E-mails from templates (Rust 1.88) ---
+mail = [
+    "templates",
+    "dep:css-inline",
+    "dep:minijinja",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:thiserror",
+]
+# Sending over SMTP
+mail-smtp = ["mail", "dep:lettre", "dep:tokio", "tokio/time"]
+# A queue that retries
+mail-queue = ["mail-smtp", "dep:async-trait", "dep:time", "dep:tracing"]
+# Also trust the certificates of the server, for a mail server with its own CA
+mail-native-certs = ["mail-smtp", "lettre/rustls-native-certs"]
+
+# --- Template directories, for `pdf` and `mail` ---
+templates = ["dep:arc-swap"]
+# Embed them in the binary (`embed_templates!`)
+embed = ["templates", "dep:include_dir"]
+# Reload them when they change on disk
+watch = ["templates", "dep:notify", "dep:tracing"]
+
+# --- Stores for the modules you enable; you provide the sqlx pool (Rust 1.94) ---
+sqlite = ["_sqlx", "sqlx/sqlite"]
+postgres = ["_sqlx", "sqlx/postgres"]
+# Choose the database at startup (`sqlx::AnyPool`; for auth, `audit` and `mail-queue`); enable the drivers in your own Cargo.toml
+any = ["_sqlx", "sqlx/any"]
+# In memory, for tests and prototypes
+memory = []
+
+# --- Internal, do not enable these yourself ---
+_auth = [
+    "limit",
+    "dep:async-trait",
+    "dep:axum",
+    "dep:axum-extra",
+    "dep:base64",
+    "dep:chacha20poly1305",
+    "dep:rand",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:thiserror",
+    "dep:time",
+    "dep:uuid",
+    "dep:zeroize",
+]
+_links = ["_auth", "dep:subtle", "dep:tokio"]
+_sqlx = ["dep:sqlx"]
+
+# All optional: the features above choose what is needed
+[dependencies]
+async-trait = { version = "0.1", optional = true }
+axum = { version = "0.8", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+thiserror = { version = "2.0.24", optional = true }
+time = { version = "0.3", optional = true }
+tokio = { version = "1.55.0", features = ["rt", "sync"], optional = true }
+tracing = { version = "0.1", optional = true }
+arc-swap = { version = "1", optional = true }
+argon2 = { version = "0.6.0", optional = true }
+axum-extra = { version = "0.12.7", features = ["cookie"], optional = true }
+base64 = { version = "0.23.1", optional = true }
+chacha20poly1305 = { version = "0.11", optional = true }
+css-inline = { version = "1.0.2", default-features = false, optional = true }
+hmac = { version = "0.13.0", optional = true }
+include_dir = { version = "0.7", optional = true }
+lettre = { version = "0.11.26", default-features = false, features = [
+    "builder",
+    "hostname",
+    "pool",
+    "smtp-transport",
+    "tokio1-rustls",
+    "ring",
+    "webpki-roots",
+], optional = true }
+minijinja = { version = "3.1.0", features = [
+    "serde",
+    "json",
+    "urlencode",
+], optional = true }
+notify = { version = "9.0.1", optional = true }
+rand = { version = "0.10.5", optional = true }
+reqwest = { version = "0.13.5", default-features = false, features = [
+    "rustls",
+], optional = true }
+sha2 = { version = "0.11.3", optional = true }
+sqlx = { version = "0.9.1", default-features = false, features = [
+    "runtime-tokio",
+    "uuid",
+    "time",
+], optional = true }
+subtle = { version = "2", optional = true }
+totp-rs = { version = "6.0.0", features = ["otpauth", "zeroize"], optional = true }
+typst = { version = "0.15.1", optional = true }
+typst-kit = { version = "0.15.1", optional = true }
+typst-layout = { version = "0.15.1", optional = true }
+typst-pdf = { version = "0.15.1", optional = true }
+uuid = { version = "1", features = ["v4", "serde"], optional = true }
+webauthn-rs = { version = "0.6.3", features = [
+    "danger-allow-state-serialisation",
+    "conditional-ui",
+    "resident-key-support",
+], optional = true }
+webauthn-rs-proto = { version = "0.6.3", optional = true }
+zeroize = { version = "1", features = ["derive", "serde"], optional = true }
+
+[dev-dependencies]
+axum-extra = { version = "0.12.7", features = ["cookie"] }
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "macros",
+    "net",
+    "time",
+    "io-util",
+] }
+totp-rs = { version = "6.0.0", features = ["otpauth"] }
+tower = { version = "0.5", features = ["util"] }
+
+[[example]]
+name = "auth"
+required-features = [
+    "auth",
+    "password-reset",
+    "magic-link",
+    "audit",
+    "authz",
+    "sqlite",
+]
+
+[[example]]
+name = "tools"
+required-features = ["forms", "pdf-default-fonts", "mail", "embed", "watch"]
+
+[[test]]
+name = "auth_login"
+required-features = ["password", "totp", "memory"]
+
+[[test]]
+name = "existing_data"
+required-features = ["password", "webauthn", "memory"]
+
+[[test]]
+name = "fetch"
+required-features = ["fetch"]
+
+[[test]]
+name = "mail_queue"
+required-features = ["mail-queue", "memory"]
+
+[[test]]
+name = "mail_render"
+required-features = ["mail"]
+
+[[test]]
+name = "mail_smtp"
+required-features = ["mail-smtp"]
+
+[[test]]
+name = "pdf_render"
+required-features = ["pdf-default-fonts"]
+
+[[test]]
+name = "stores_any"
+required-features = ["any", "sqlite", "postgres", "auth", "audit", "mail-queue"]
+
+[[test]]
+name = "stores_postgres"
+required-features = [
+    "postgres",
+    "auth",
+    "password-reset",
+    "audit",
+    "authz",
+    "forms",
+]
+
+[[test]]
+name = "templates"
+required-features = ["templates"]
+
+[[test]]
+name = "web"
+required-features = ["web"]

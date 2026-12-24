@@ -1,43 +1,53 @@
 # axum-tools
 
-Building blocks for web apps on [axum](https://docs.rs/axum): authentication, an audit trail, roles and permissions, form
-anti-spam, basic request protection, safe fetching of user URLs, rate limiting, PDFs and e-mail. Every crate can be used on
-its own; `axum-tools` bundles them behind features.
-
-| crate | purpose | without axum |
-|---|---|---|
-| `crates/axum-auth` | authentication: password, TOTP, passkeys, magic link, password reset, refresh tokens, re-auth | no |
-| `crates/audit-trail` | generic, tamper-evident audit trail for the whole project | yes |
-| `crates/authz` | roles and permissions (RBAC, optionally scoped); the checks stay in your code | yes |
-| `crates/form-guard` | anti-spam for web forms | yes (`default-features = false`) |
-| `crates/web-guard` | origin of forms (CSRF), the client address behind a proxy, security headers, cookies | no |
-| `crates/safe-fetch` | fetch a URL a user filled in without opening up your internal network | yes |
-| `crates/rate-limit` | count how often somebody does something, in memory | yes |
-| `crates/pdf-templates` | Typst templates to PDF | yes |
-| `crates/mail-kit` | e-mails from templates (subject, text, HTML), sent over SMTP, with a retrying queue | yes |
-| `crates/template-files` | read, embed and reload template directories (for the two above) | yes |
-| `crates/auth-suite-sqlx` | SQLite and Postgres implementations of all store traits (sqlx) | yes |
-| `crates/auth-suite-memory` | in-memory stores for tests and prototypes | yes |
-| `crates/axum-tools` | everything behind features | |
-
-The core crates know no database: they only define store traits. A backend is a separate crate that implements them
-(`auth-suite-sqlx`, `auth-suite-memory`, or your own).
+Building blocks for web apps on [axum](https://docs.rs/axum), in one crate. Nothing is on by default: turn on the features you
+need, and only their dependencies are compiled.
 
 ```toml
-axum-tools = { version = "0.1", features = ["auth", "audit", "forms", "web", "postgres"] }
+axum-tools = { git = "ssh://git@github.com/jammo-nl/axum-tools.git", features = ["auth", "audit", "forms", "web", "postgres"] }
 ```
 
-Features: `auth` (+ `webauthn`, `password-reset`, `magic-link`, `passkey-enrollment`), `audit`, `authz`, `forms`, `limit`,
-`web`, `fetch`, `pdf`, `pdf-watch`, `pdf-embed`, `pdf-default-fonts`, `pdf-system-fonts`, `mail`, `mail-smtp`, `mail-queue`,
-`mail-native-certs`, `mail-watch`, `mail-embed`, `sqlite`, `postgres`, `any`. Modules:
-`axum_tools::{auth, audit, authz, forms, limit, web, fetch, pdf, mail, stores}`.
+| module | features | purpose |
+|---|---|---|
+| `auth` | `auth` (= `password` + `totp` + `refresh`), `webauthn`, `password-reset`, `magic-link`, `passkey-enrollment` | authentication |
+| `audit` | `audit` | tamper-evident audit trail for the whole project |
+| `authz` | `authz` | roles and permissions (RBAC, optionally scoped); the checks stay in your code |
+| `forms` | `forms` | anti-spam for web forms |
+| `web` | `web` | origin of forms (CSRF), the client address behind a proxy, security headers, cookies |
+| `fetch` | `fetch` | fetch a URL a user filled in without opening up your internal network |
+| `limit` | `limit` | count how often somebody does something, in memory |
+| `pdf` | `pdf`, `pdf-default-fonts`, `pdf-system-fonts` | Typst templates to PDF |
+| `mail` | `mail`, `mail-smtp`, `mail-queue`, `mail-native-certs` | e-mails from templates, sent over SMTP, with a retrying queue |
+| `templates` | `templates`, `embed`, `watch` | read, embed and reload template directories (used by `pdf` and `mail`) |
+| `stores` | `sqlite`, `postgres`, `any`, `memory` | storage for the modules you enable |
 
-Demos: `cargo run -p auth-demo` (http://localhost:3000, see [crates/axum-auth/README.md](crates/axum-auth/README.md)) and
-`cargo run -p tools-demo` (http://localhost:3001).
+- Features turn on what they need themselves: `password-reset` includes `password`, `mail-queue` includes `mail-smtp`.
+- Modules that work together find each other. With `auth` and `audit` both on there is an `auth::AuditObserver`, with `auth` and
+  `authz` the `auth::Perms` extractor, and `sqlite` has a store for every module that is on.
+- The modules know no database, only store traits. Use the ones in `stores`, or [write your own](#writing-your-own-backend).
+- Features that start with `_` are internal.
+
+Examples:
+
+```sh
+cargo run --example auth --features auth,password-reset,magic-link,audit,authz,sqlite   # http://localhost:3000, see docs/auth.md
+cargo run --example tools --features forms,mail,pdf-default-fonts,embed,watch            # http://localhost:3001
+```
+
+## Layout
+
+```text
+src/<module>        one directory or file per module, behind the feature of the same name
+src/stores          the storage per backend, with the SQL in src/stores/migrations
+tests, examples     each one lists the features it needs in Cargo.toml
+```
+
+A new module: put it in `src`, add a feature with its optional dependencies to `Cargo.toml`, and add it to `src/lib.rs`. Run the
+tests with `cargo test --all-features`.
 
 ## Authentication
 
-See [crates/axum-auth/README.md](crates/axum-auth/README.md) for the features, a walkthrough and the design.
+See [docs/auth.md](docs/auth.md) for the features, a walkthrough and the design.
 
 - **Signing in is limited** (`AuthConfig::login_limits`, per 15 minutes): 8 attempts for one name from one visitor, 40 for one
   name in total and 60 per visitor. Above that comes `AuthError::TooManyAttempts` (429), before any argon2 work. Pass the visitor
@@ -57,8 +67,8 @@ See [crates/axum-auth/README.md](crates/axum-auth/README.md) for the features, a
 - **Hash chain**: every record contains the hash of the previous one. `Auditor::verify` finds changed, removed and inserted
   records. A cut-off tail only shows if you store `Auditor::head` outside the database now and then. Database triggers refuse
   UPDATE and DELETE (a DBA can drop them; the chain then gives that away).
-- **Automatic request context** (feature `axum`): `audit_context_layer` sets the ip, user agent and request id; the auth
-  extractors set the signed-in actor. Every event from any crate within that request then carries that context.
+- **Automatic request context**: `audit_context_layer` sets the ip, user agent and request id; the auth
+  extractors set the signed-in actor. Every event from any module within that request then carries that context.
 - **Durable or best-effort**: `record().await` is durable on `Ok`. Must an action fail when logging fails (fail-closed)? Log
   before the action and abort on an error (that is what `authz` does with `audit_fail_closed(true)`).
 - **Sinks**: after storing, to stdout or a SIEM (best-effort). Never put secrets in `details`.
@@ -80,7 +90,7 @@ See [crates/axum-auth/README.md](crates/axum-auth/README.md) for the features, a
   also logs the refusal.
 - Deliberately not built in: who may assign roles (check that yourself), protection of the last admin (`subjects_with_role`
   gives you the data), and a hierarchy between roles.
-- The subject is a string, so any user model fits; `axum-auth` provides the `Perms` extractor (feature `authz`).
+- The subject is a string, so any user model fits; `auth` provides the `Perms` extractor.
 
 ## Forms
 
@@ -119,7 +129,7 @@ Such a form can also be sent from another site: put `web::same_origin` in front 
 - Dynamic fields: implement `GuardedForm` on a newtype with `#[serde(transparent)]` around a map.
 - Behind a reverse proxy, use `web::client_addr`, otherwise all visitors share one limit.
 - Without a proxy, start with `into_make_service_with_connect_info::<SocketAddr>()`.
-- Several instances: use a shared `ReplayStore` (`auth-suite-sqlx` has one for SQLite and Postgres).
+- Several instances: use a shared `ReplayStore` (`stores` has one for SQLite and Postgres).
 - A form on another domain: add a CORS layer yourself.
 - Proof of work slows down mass spam, but does not stop a targeted attacker.
 
@@ -155,6 +165,7 @@ fetch::check(&url).await?;                       // only check whether it is all
 - For URLs a user fills in. Every address must be public, also after a redirect.
 - A header only goes to the URL itself, not to a server it redirects to.
 - Proxy settings from the environment (`HTTPS_PROXY`) are not used.
+- https uses the certificates of the server: a minimal container image needs the package `ca-certificates`.
 
 ## Rate limits
 
@@ -268,10 +279,10 @@ About the templates:
 
 ## Templates in the binary or from disk
 
-The same for PDF and mail, with the features `pdf-embed`, `pdf-watch`, `mail-embed` and `mail-watch`:
+The same for PDF and mail, with the features `embed` and `watch`:
 
 ```rust
-let templates = embed_templates!("$CARGO_MANIFEST_DIR/templates/pdf");   // use axum_tools::pdf::embed_templates; (or mail::)
+let templates = embed_templates!("$CARGO_MANIFEST_DIR/templates/pdf");   // use axum_tools::embed_templates;
 
 PdfRenderer::builder().embedded(templates)                          // binary only
 PdfRenderer::builder().template_dir("templates/pdf")                // disk only
@@ -281,16 +292,16 @@ PdfRenderer::builder().embedded(templates).template_dir(dir)        // binary, d
 - Put `println!("cargo:rerun-if-changed=templates");` in `build.rs`, otherwise a new file can be missed.
 - A given `template_dir` must exist; subdirectories count. With `.watch(true)` it is reloaded on a change. A broken change keeps
   the previous version, and a removed file falls back to the embedded version.
-- Demo: `TEMPLATE_DIR=tools-demo/templates cargo run -p tools-demo`, with http://localhost:3001/invoice.pdf and `/mail`.
+- Demo: `TEMPLATE_DIR=examples/tools/templates cargo run --example tools --features ...`, with http://localhost:3001/invoice.pdf and `/mail`.
 
 ## Database
 
-You pass your own sqlx pool (sqlx 0.8); the stores open no connections themselves. Choose a backend with the feature
+You pass your own sqlx pool (sqlx 0.9, which requires Rust 1.94); the stores open no connections themselves. Choose a backend with the feature
 `sqlite` or `postgres` (both at once is fine) and the modules you enable.
 
 ```toml
-axum-tools = { version = "0.1", features = ["auth", "audit", "authz", "forms", "postgres"] }
-sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "postgres"] }   # your own sqlx, for your pool
+axum-tools = { git = "ssh://git@github.com/jammo-nl/axum-tools.git", features = ["auth", "audit", "authz", "forms", "postgres"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres"] }   # your own sqlx, for your pool
 ```
 
 ```rust
@@ -319,20 +330,20 @@ times as numbers and ids as text. It is a different schema from that of `sqlite`
 - Postgres: uuid as `UUID`, times as `TIMESTAMPTZ`, binary as `BYTEA`; triggers make the audit log refuse UPDATE, DELETE and
   TRUNCATE.
 - Another database or another library than sqlx: implement the store traits yourself (see below).
-- Tests against a real Postgres: `TEST_DATABASE_URL=postgres://... cargo test -p auth-suite-sqlx --all-features` (every test
+- Tests against a real Postgres: `TEST_DATABASE_URL=postgres://... cargo test --all-features` (every test
   creates its own schema; without the variable they are skipped).
 
 ## Writing your own backend
 
-Implement the traits of the crates you use; you do not need to implement the traits of features you leave off.
+Implement the traits of the modules you use; you do not need to implement the traits of features you leave off.
 
-| crate | traits | optional, per feature |
+| module | traits | optional, per feature |
 |---|---|---|
-| `axum-auth` | `CoreStore` (users, sessions, ceremonies, cleanup) | `TotpStore` (`totp`), `PasskeyStore` (`webauthn`), `RefreshStore` (`refresh`), `LinkStore` (`password-reset`/`magic-link`/`passkey-enrollment`) |
-| `audit-trail` | `AuditStore` | |
+| `auth` | `CoreStore` (users, sessions, ceremonies, cleanup) | `TotpStore` (`totp`), `PasskeyStore` (`webauthn`), `RefreshStore` (`refresh`), `LinkStore` (`password-reset`/`magic-link`/`passkey-enrollment`) |
+| `audit` | `AuditStore` | |
 | `authz` | `AuthzStore` | |
-| `form-guard` | `ReplayStore` | |
-| `mail-kit` | `QueueStore` (`queue`) | |
+| `forms` | `ReplayStore` | |
+| `mail` | `QueueStore` (`mail-queue`) | |
 
 What a backend MUST guarantee (security depends on it; each is documented on the trait method):
 
@@ -342,5 +353,5 @@ What a backend MUST guarantee (security depends on it; each is documented on the
   `DELETE ... RETURNING`. The same for `ReplayStore::insert_once` and `QueueStore::claim`.
 - `refresh_revoke_family` also removes the sessions of that family; `delete_user` cleans up everything, including data from the
   other traits.
-- `audit-trail`: `append` returns `Conflict` for an existing `seq` (optimistic concurrency) and must be append-only.
+- `audit`: `append` returns `Conflict` for an existing `seq` (optimistic concurrency) and must be append-only.
 - Tokens and hashes arrive already hashed; the backend does not need to encrypt anything (TOTP secrets arrive encrypted).
