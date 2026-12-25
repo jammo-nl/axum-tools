@@ -145,6 +145,39 @@ impl SmtpConfig {
         Self { host: host.into(), from: from.into(), port: None, tls: Tls::default(), login: None, reply_to: None, hello: None, timeout: Duration::from_secs(30) }
     }
 
+    /// From one setting (`SMTP_URL`): `smtps://user:password@host` (TLS, port 465), `smtp://user:password@host?tls=required`
+    /// (STARTTLS, port 587), or `smtp://localhost` for a mail server on this machine. In a password a `#` is written as `%23`,
+    /// an `@` as `%40` and a `%` as `%25`. An error does not repeat the address: the password is in it.
+    pub fn from_url(url: &str, from: impl Into<String>) -> Result<Self, SendError> {
+        let error = |text: &str| SendError::Config(text.into());
+        let wrong = || error("the mail server must be like smtps://user:password@host");
+        let u = url::Url::parse(url).map_err(|_| wrong())?;
+        let host = u.host_str().filter(|h| !h.is_empty()).ok_or_else(wrong)?;
+        if u.fragment().is_some() {
+            return Err(error("write a # in the password of the mail server as %23"));
+        }
+        let mut starttls = false;
+        for (key, value) in u.query_pairs() {
+            match (&*key, &*value) {
+                ("tls", "required") => starttls = true,
+                _ => return Err(error("after the address of the mail server only ?tls=required is possible")),
+            }
+        }
+        let tls = match u.scheme() {
+            "smtps" => Tls::Tls,
+            "smtp" if starttls => Tls::StartTls,
+            "smtp" => Tls::None,
+            _ => return Err(wrong()),
+        };
+        let mut config = Self::new(host.trim_matches(['[', ']']), from).tls(tls);
+        config.port = u.port();
+        if let Some(password) = u.password() {
+            let decode = |s: &str| percent_encoding::percent_decode_str(s).decode_utf8().map(String::from).map_err(|_| wrong());
+            config = config.login(decode(u.username())?, decode(password)?);
+        }
+        Ok(config)
+    }
+
     pub fn tls(mut self, tls: Tls) -> Self {
         self.tls = tls;
         self
@@ -159,6 +192,11 @@ impl SmtpConfig {
     pub fn login(mut self, user: impl Into<String>, password: impl Into<String>) -> Self {
         self.login = Some((user.into(), password.into()));
         self
+    }
+
+    /// `host:port`, to show in a status page or the log.
+    pub fn server(&self) -> String {
+        format!("{}:{}", self.host, self.port.unwrap_or(self.tls.default_port()))
     }
 
     /// Where replies go, if not to the sender. Can be changed per mail with [`Letter::reply_to`].

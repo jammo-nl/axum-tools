@@ -276,6 +276,7 @@ Sending (`mail-smtp`, based on [lettre](https://docs.rs/lettre)):
 use axum_tools::mail::smtp::{Attachment, Letter, Mailer, SmtpConfig, Tls};
 
 let mailer = Mailer::new(SmtpConfig::new("smtp.example.com", "Example <info@example.com>").tls(Tls::StartTls).login(user, password))?;
+// or from one setting: SmtpConfig::from_url("smtps://user:password@smtp.example.com", "Example <info@example.com>")?
 let letter = Letter::new(m).to("anna@example.com").attach(Attachment::pdf("invoice.pdf", pdf));
 
 mailer.send(&letter).await?;                              // right away

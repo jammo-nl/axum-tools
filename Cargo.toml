@@ -107,7 +107,7 @@ mail = [
     "dep:thiserror",
 ]
 # Sending over SMTP
-mail-smtp = ["mail", "dep:lettre", "dep:tokio", "tokio/time"]
+mail-smtp = ["mail", "dep:lettre", "dep:percent-encoding", "dep:tokio", "dep:url", "tokio/time"]
 # A queue that retries
 mail-queue = ["mail-smtp", "dep:async-trait", "dep:time", "dep:tracing"]
 # Also trust the certificates of the server, for a mail server with its own CA
@@ -181,6 +181,7 @@ minijinja = { version = "3.1.0", features = [
     "urlencode",
 ], optional = true }
 notify = { version = "9.0.1", optional = true }
+percent-encoding = { version = "2", optional = true }
 rand = { version = "0.10.5", optional = true }
 reqwest = { version = "0.13.5", default-features = false, features = [
     "rustls",
@@ -197,6 +198,7 @@ typst = { version = "0.15.1", optional = true }
 typst-kit = { version = "0.15.1", optional = true }
 typst-layout = { version = "0.15.1", optional = true }
 typst-pdf = { version = "0.15.1", optional = true }
+url = { version = "2", optional = true }
 uuid = { version = "1", features = ["v4", "serde"], optional = true }
 webauthn-rs = { version = "0.6.3", features = [
     "danger-allow-state-serialisation",

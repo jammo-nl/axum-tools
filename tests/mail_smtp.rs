@@ -152,3 +152,33 @@ async fn no_extra_headers() {
 fn outside_a_runtime_is_an_error() {
     assert!(matches!(Mailer::new(config(1)), Err(SendError::Config(_))));
 }
+
+#[tokio::test]
+async fn reads_the_address_of_the_mail_server() {
+    let make = |url: &str| SmtpConfig::from_url(url, "Site <site@example.com>").and_then(Mailer::new);
+    for ok in [
+        "smtps://me%40example.com:p%23w@mail.test:465",
+        "smtps://me:secret@mail.test",
+        "smtp://me:secret@mail.test:587?tls=required",
+        "smtp://localhost:25",
+        "smtp://me:secret@127.0.0.1",
+        "smtp://me:secret@[::1]",
+    ] {
+        assert!(make(ok).is_ok(), "{ok}");
+    }
+    for bad in [
+        "secret",
+        "https://me:secret@mail.test",
+        "smtps://me:secret#1@mail.test",
+        "smtp://me:secret@mail.test?tls=no",
+        // would send the password without encryption
+        "smtp://me:secret@mail.test",
+    ] {
+        let e = make(bad).unwrap_err().to_string();
+        assert!(!e.contains("secret"), "{bad}: {e}");
+    }
+    let config = SmtpConfig::from_url("smtps://me%40example.com:x@mail.test", "a@example.com").unwrap();
+    assert_eq!(config.server(), "mail.test:465");
+    let config = format!("{config:?}");
+    assert!(config.contains("mail.test") && config.contains("me@example.com") && config.contains("Tls"), "{config}");
+}
