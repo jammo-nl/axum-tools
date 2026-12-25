@@ -19,6 +19,8 @@ axum-tools = { git = "ssh://git@github.com/jammo-nl/axum-tools.git", features = 
 | `pdf` | `pdf`, `pdf-default-fonts`, `pdf-system-fonts` | Typst templates to PDF |
 | `mail` | `mail`, `mail-smtp`, `mail-queue`, `mail-native-certs` | e-mails from templates, sent over SMTP, with a retrying queue |
 | `templates` | `templates`, `embed`, `watch` | read, embed and reload template directories (used by `pdf` and `mail`) |
+| `settings` | `settings` | settings from the environment, declared once with `settings!` |
+| `server` | `server` (includes `settings` and `web`) | the start of an app: its first settings, `/healthz`, the visitor's address, stopping |
 | `stores` | `sqlite`, `postgres`, `any`, `memory` | storage for the modules you enable |
 
 - Features turn on what they need themselves: `password-reset` includes `password`, `mail-queue` includes `mail-smtp`.
@@ -44,6 +46,36 @@ tests, examples     each one lists the features it needs in Cargo.toml
 
 A new module: put it in `src`, add a feature with its optional dependencies to `Cargo.toml`, and add it to `src/lib.rs`. Run the
 tests with `cargo test --all-features`.
+
+## Settings and the server
+
+```rust
+axum_tools::settings! {
+    pub struct Settings {
+        /// The mail server, such as smtps://user:password@host. Empty: no mail
+        smtp_url: Option<String>, secret;
+        /// The first administrator
+        admin_email: String;
+        /// Pictures converted at the same time
+        image_jobs: usize = 2;
+    }
+}
+
+let server = Server::from_env()?;       // BIND, PUBLIC_URL, DATA_DIR, APP_SECRET, TRUSTED_PROXIES
+let settings = Settings::from_env()?;   // SMTP_URL, ADMIN_EMAIL, IMAGE_JOBS
+let db = connect(&server.database_url(None, "app.db")).await?;
+server.health(move || check(db.clone())).run(router).await?;
+```
+
+- A setting is required, unless its type is an `Option` or it has a default. All that is wrong is reported at once, and never with
+  the value of a setting.
+- The declaration, with the doc comments, can be read from the compiled program without starting it: `settings::read(&bytes)`. A
+  tool that runs programs can make a form of it, as [jambox](../jambox) does. The apps themselves know nothing of such a tool.
+- `Server::run` adds `GET /healthz`, looks up the visitor behind a proxy (do not add `web::client_addr` yourself), tells systemd when
+  it is ready, and lets requests finish for at most 10 seconds after SIGTERM.
+- With `https://` in `PUBLIC_URL` it does not start without an `APP_SECRET` of at least 32 characters. Without https there is a
+  default, for development.
+- Tests use `Server::from(|name| ..)`, `Settings::from(|name| ..)` and `server.wrap(router)`.
 
 ## Authentication
 

@@ -70,6 +70,10 @@ forms = [
 limit = []
 # Origin of forms (CSRF), the address behind a proxy, security headers, cookies
 web = ["dep:axum", "dep:axum-extra", "dep:thiserror", "dep:tracing"]
+# Settings from the environment, declared once: `settings!`. A tool such as jambox reads them from the program
+settings = ["dep:thiserror"]
+# The start of a server: the settings every app has, /healthz, stopping without breaking off requests
+server = ["settings", "web", "dep:tokio", "tokio/net", "tokio/signal", "tokio/time", "tokio/macros"]
 # Fetch a URL from a user without opening up your internal network
 fetch = ["dep:reqwest", "dep:thiserror", "dep:tokio", "tokio/net"]
 
@@ -256,6 +260,14 @@ required-features = ["mail-smtp"]
 [[test]]
 name = "pdf_render"
 required-features = ["pdf-default-fonts"]
+
+[[test]]
+name = "server"
+required-features = ["server"]
+
+[[test]]
+name = "settings"
+required-features = ["settings"]
 
 [[test]]
 name = "stores_any"

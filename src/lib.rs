@@ -8,6 +8,8 @@
 //! | `authz` | `authz` | roles and permissions |
 //! | `forms` | `forms` | anti-spam for web forms |
 //! | `web` | `web` | origin of forms (CSRF), the client address behind a proxy, security headers, cookies |
+//! | `settings` | `settings` | the settings of an app from the environment, declared once |
+//! | `server` | `server` | starting an app: standard settings, `/healthz`, stopping without breaking off requests |
 //! | `fetch` | `fetch` | fetch a URL a user filled in |
 //! | `limit` | `limit` | rate limiting in memory |
 //! | `pdf` | `pdf`, `pdf-default-fonts`, `pdf-system-fonts` | Typst templates to PDF |
@@ -36,6 +38,10 @@ pub mod mail;
 pub mod pdf;
 #[cfg(any(feature = "_auth", feature = "forms"))]
 mod random;
+#[cfg(feature = "server")]
+pub mod server;
+#[cfg(feature = "settings")]
+pub mod settings;
 #[cfg(any(feature = "memory", feature = "_sqlx"))]
 pub mod stores;
 #[cfg(feature = "templates")]
